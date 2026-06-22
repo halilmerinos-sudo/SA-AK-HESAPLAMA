@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root { --p: #27ae60; --bg: #f2f2f7; --dark: #1c1c1e; --matrix: #2ecc71; --gold: #f1c40f; --orange: #e67e22; --blue: #3498db; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); padding: 5px; margin: 0; color: #333; }
+        .container { background: white; padding: 10px; border-radius: 15px; box-shadow: 0 4px 25px rgba(0,0,0,0.15); max-width: 600px; margin: auto; }
+        
+        .header-panel { display: flex; justify-content: space-between; align-items: stretch; background: var(--dark); color: white; padding: 12px; border-radius: 12px; margin-bottom: 10px; border-bottom: 4px solid var(--p); }
+        .time-big { font-size: 28px; font-weight: bold; font-family: monospace; color: var(--matrix); }
+        
+        /* FİYAT GİRİŞ ALANI */
+        .settings-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 5px; }
+        .setting-box { display: flex; flex-direction: column; align-items: center; }
+        .setting-box label { font-size: 9px; color: #aaa; margin-bottom: 2px; font-weight: bold; }
+        .kur-input, .price-input { background: #333; border: 2px solid var(--gold); color: var(--gold); width: 70px; padding: 5px; text-align: center; border-radius: 8px; font-size: 16px; font-weight: bold; }
+        .price-input { border-color: var(--blue); color: var(--blue); }
+
+        .refresh-btn { background: var(--blue); color: white; border: none; border-radius: 6px; padding: 5px; font-size: 10px; width: 100%; margin-top: 5px; font-weight: bold; }
+
+        h1 { text-align: center; color: #2c3e50; font-size: 18px; margin: 8px 0; font-weight: 800; text-transform: uppercase; }
+        
+        table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
+        th { background: #34495e; color: white; padding: 8px 1px; font-size: 9px; }
+        td { border: 1px solid #eee; padding: 5px 1px; text-align: center; }
+        
+        select, input { width: 92%; padding: 10px 1px; border: 2px solid #ddd; border-radius: 8px; font-size: 13px; font-weight: bold; text-align: center; background: white; -webkit-appearance: none; }
+        
+        .btn-add { background: var(--p); color: white; border: none; padding: 15px; border-radius: 12px; width: 100%; font-weight: bold; margin-top: 10px; font-size: 16px; }
+        .btn-pdf { background: #2c3e50; color: white; border: none; padding: 15px; border-radius: 12px; width: 100%; font-weight: bold; margin: 10px 0; font-size: 16px; }
+
+        .result-container { margin-top: 10px; background: var(--dark); border-radius: 15px; padding: 15px; color: var(--matrix); }
+        .result-item { display: grid; grid-template-columns: 1.2fr 1fr 0.6fr 0.6fr 1fr; gap: 5px; padding: 10px 0; border-bottom: 1px solid #333; font-family: monospace; font-size: 14px; font-weight: bold; }
+        .result-item span:last-child { color: var(--gold); text-align: right; }
+        
+        .summary { margin-top: 15px; border-top: 2px dashed #555; padding-top: 15px; text-align: right; }
+        .total-ad { font-size: 26px; color: var(--blue); font-weight: bold; display: block; }
+        .total-kg { font-size: 32px; color: var(--matrix); font-weight: bold; display: block; }
+        .total-tl { font-size: 30px; color: var(--gold); font-weight: bold; display: block; }
+        
+        .del-btn { background: #ff3b30; color: white; border: none; border-radius: 8px; width: 30px; height: 30px; font-weight: bold; margin: auto; display: block; }
+    </style>
+</head>
+<body>
+
+<div id="pdf-area">
+    <div class="container">
+        <div class="header-panel">
+            <div class="clock-section">
+                <div id="bigTime" class="time-big">00:00</div>
+                <div id="bigDate" style="font-size:11px; color:#aaa;">Yükleniyor...</div>
+            </div>
+            <div class="kur-section">
+                <div class="settings-grid">
+                    <div class="setting-box">
+                        <label>KUR (₺)</label>
+                        <input type="number" step="0.01" id="usdKurInput" class="kur-input" value="0.00" oninput="calculate()">
+                    </div>
+                    <div class="setting-box">
+                        <label>PONPON ($)</label>
+                        <input type="number" step="0.1" id="ponponPriceInput" class="price-input" value="8.0" oninput="calculate()">
+                    </div>
+                    <div class="setting-box">
+                        <label>SPOR ($)</label>
+                        <input type="number" step="0.1" id="sporPriceInput" class="price-input" value="2.5" oninput="calculate()">
+                    </div>
+                </div>
+                <button class="refresh-btn no-pdf" onclick="kurCek()">KUR YENİLE ↻</button>
+            </div>
+        </div>
+
+        <h1>İKLİM SAÇAK SİPARİŞ FİŞİ</h1>
+
+        <table class="no-pdf">
+            <thead>
+                <tr>
+                    <th style="width:25%">RENK</th>
+                    <th style="width:18%">TİP</th>
+                    <th style="width:25%">EBAT</th>
+                    <th style="width:12%">CM</th>
+                    <th style="width:10%">AD</th>
+                    <th style="width:10%">SİL</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+
+        <button class="btn-add no-pdf" onclick="addRow()" style="margin-bottom:10px;">+ YENİ SATIR EKLE</button>
+
+        <div class="result-container">
+            <div id="resultList"></div>
+            <div class="summary">
+                <span id="grandTotalAD" class="total-ad">0 ADET</span>
+                <span id="grandTotalKG" class="total-kg">0,00 KG</span>
+                <span id="grandTotalTL" class="total-tl">0,00 TL</span>
+                <div style="text-align:center; color:#888; font-size:12px; margin-top:10px;">
+                    Birim: Ponpon <span id="infoPonpon">8</span>$ | Spor <span id="infoSpor">2.5</span>$
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<button class="btn-pdf" onclick="savePDF()">📄 PDF KAYDET (TEK SAYFA)</button>
+
+<script>
+    function updateClock() {
+        const simdi = new Date();
+        document.getElementById('bigTime').innerText = simdi.toLocaleTimeString('tr-TR', {hour: '2-digit', minute:'2-digit'});
+        document.getElementById('bigDate').innerText = simdi.toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', year: 'numeric'});
+    }
+    setInterval(updateClock, 1000);
+
+    async function kurCek() {
+        try {
+            const res = await fetch('https://api.exchangerate-api.com/v4/latest/USD');
+            const data = await res.json();
+            document.getElementById('usdKurInput').value = data.rates.TRY.toFixed(2);
+            calculate();
+        } catch (e) { alert("Kur çekilemedi."); }
+    }
+
+    function addRow() {
+        const tbody = document.getElementById('tableBody');
+        const rows = tbody.querySelectorAll('tr');
+        let lCol = rows.length > 0 ? rows[rows.length - 1].querySelector('.c-in').value : "BEYAZ";
+        let lTyp = rows.length > 0 ? rows[rows.length - 1].querySelector('.t-in').value : "SPOR";
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><select class="c-in" onchange="calculate()">
+                <option value="BEYAZ">BEYAZ</option><option value="KREM">KREM</option>
+                <option value="A.GRİ">AÇIK GRİ</option><option value="K.GRİ">KOYU GRİ</option>
+                <option value="KIL.GRİ">KILÇILLI GRİ</option><option value="VİZON">VİZON</option>
+                <option value="KIL.VİZ">KILÇILLI VİZON</option><option value="SİYAH">SİYAH</option>
+                <option value="ANTRA">ANTRASİT</option><option value="BEJ">BEJ</option>
+                <option value="HARDAL">HARDAL</option><option value="MAVİ">MAVİ</option>
+                <option value="LACİ">LACİVERT</option><option value="KIRMIZI">KIRMIZI</option>
+                <option value="KAHVE">KAHVE</option><option value="GÜL">GÜL KURUSU</option>
+                <option value="YEŞİL">YEŞİL</option><option value="KAPU">KAPUÇİNO</option>
+                <option value="LİLA">LİLA</option><option value="TURUNCU">TURUNCU</option>
+                <option value="S.BEYAZ">SİMLİ BEYAZ</option><option value="S.KREM">SİMLİ KREM</option>
+            </select></td>
+            <td><select class="t-in" onchange="calculate()">
+                <option value="SPOR">SPOR</option><option value="PONPON">PONPON</option>
+            </select></td>
+            <td><select class="s-in" onchange="calculate()">
+                <option value="0">- Seç -</option>
+                <option value="290">60X100</option><option value="350">80X120</option>
+                <option value="395">80X150</option><option value="700">80X300</option>
+                <option value="350">100X100</option><option value="550">100X200</option>
+                <option value="500">100X300</option><option value="450">100X150</option>
+                <option value="395">120X120</option><option value="495">120X160</option>
+                <option value="500">120X180</option><option value="480">150X150</option>
+                <option value="630">150X230</option><option value="210">100X100 D</option>
+                <option value="175">80X150 D</option><option value="315">150X230 D</option>
+                <option value="415">200X300 D</option><option value="515">250X350 D</option>
+                <option value="615">300X400 D</option><option value="465">250X400 D</option>
+            </select></td>
+            <td><span class="u-val">0</span></td>
+            <td><input type="number" class="q-in" value="1" min="1" oninput="calculate()"></td>
+            <td><button class="del-btn no-pdf" onclick="this.parentElement.parentElement.remove(); calculate()">×</button></td>`;
+        tbody.appendChild(tr);
+        tr.querySelector('.c-in').value = lCol;
+        tr.querySelector('.t-in').value = lTyp;
+    }
+
+    function calculate() {
+        const kur = parseFloat(document.getElementById('usdKurInput').value) || 0;
+        const pPrice = parseFloat(document.getElementById('ponponPriceInput').value) || 0;
+        const sPrice = parseFloat(document.getElementById('sporPriceInput').value) || 0;
+        
+        // Alttaki bilgi yazısını güncelle
+        document.getElementById('infoPonpon').innerText = pPrice;
+        document.getElementById('infoSpor').innerText = sPrice;
+
+        let tKG = 0, tTL = 0, tAD = 0;
+        const resList = document.getElementById('resultList');
+        resList.innerHTML = '';
+
+        document.querySelectorAll('#tableBody tr').forEach(row => {
+            const r = row.querySelector('.c-in').value;
+            const t = row.querySelector('.t-in').value;
+            const s = parseFloat(row.querySelector('.s-in').value) || 0;
+            const q = parseFloat(row.querySelector('.q-in').value) || 0;
+            row.querySelector('.u-val').innerText = s;
+
+            if (s > 0 && q > 0) {
+                const kg = (s / 100) * q * (t === "PONPON" ? 0.045 : 0.025);
+                const birimDolar = (t === "PONPON" ? pPrice : sPrice);
+                const tl = kg * birimDolar * kur;
+                
+                tKG += kg; tTL += tl; tAD += q;
+                const eb = row.querySelector('.s-in').options[row.querySelector('.s-in').selectedIndex].text;
+                resList.innerHTML += `<div class="result-item"><span>${r}</span><span>${eb}</span><span>${s}c</span><span>${q}A</span><span>${tl.toLocaleString('tr-TR', {maximumFractionDigits:0})}₺</span></div>`;
+            }
+        });
+
+        document.getElementById('grandTotalAD').innerText = tAD + " ADET";
+        document.getElementById('grandTotalKG').innerText = tKG.toFixed(2).replace('.', ',') + " KG";
+        document.getElementById('grandTotalTL').innerText = tTL.toLocaleString('tr-TR', {maximumFractionDigits:0}) + " TL";
+    }
+
+    function savePDF() {
+        const noPdfElements = document.querySelectorAll('.no-pdf');
+        noPdfElements.forEach(el => el.style.display = 'none');
+
+        const element = document.getElementById('pdf-area');
+        const opt = {
+            margin: [10, 10, 10, 10],
+            filename: 'Siparis_Fisi.pdf',
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
+        html2pdf().set(opt).from(element).save().then(() => {
+            noPdfElements.forEach(el => el.style.display = 'block');
+        });
+    }
+
+    window.onload = () => { updateClock(); kurCek(); addRow(); };
+</script>
+</body>
+</html>
